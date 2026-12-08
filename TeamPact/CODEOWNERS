@@ -1,0 +1,30 @@
+# CODEOWNERS — 审批责任人（GitLab Code Owner Approval 使用）
+#
+# 规则见 AGENTS.md 第 7 节（红区）与 8.1（规范 owner）。
+# 使用前必须把 @REPLACE_ME_OWNER 替换为真实的 GitLab 用户或组，
+# 否则保护分支上的 Code Owner Approval 不会生效，CI 会给出提示。
+#
+# 最后匹配的规则生效；因此默认规则放在最前，特殊路径放在后面。
+
+# 默认：所有改动至少由规范 owner 审批
+*                               @REPLACE_ME_OWNER
+
+# 规范与闸门（AGENTS.md 6.6 / 7 / 8.1）
+/AGENTS.md                      @REPLACE_ME_OWNER
+/CLAUDE.md                      @REPLACE_ME_OWNER
+/CODEOWNERS                     @REPLACE_ME_OWNER
+/.gitlab-ci.yml                 @REPLACE_ME_OWNER
+/.gitlab/                       @REPLACE_ME_OWNER
+/scripts/                       @REPLACE_ME_OWNER
+/.clang-format                  @REPLACE_ME_OWNER
+/.clang-tidy                    @REPLACE_ME_OWNER
+
+# 流程模板与决策记录（AGENTS.md 8.5 / 12.6）
+/docs/changes/_template/        @REPLACE_ME_OWNER
+/docs/adr/                      @REPLACE_ME_OWNER
+
+# 红区代码（AGENTS.md 第 7 节）：协议解析、分配器、IPC、权限
+/src/alloc/                     @REPLACE_ME_OWNER
+/src/net/proto/                 @REPLACE_ME_OWNER
+/src/ipc/                       @REPLACE_ME_OWNER
+/src/priv/                      @REPLACE_ME_OWNER

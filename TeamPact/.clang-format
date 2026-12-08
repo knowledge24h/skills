@@ -1,0 +1,16 @@
+# 全仓库唯一格式配置（AGENTS.md 1.1 / 6.6 / 11.8）
+# 修改本文件需单独 MR 并由 owner 批准，避免全仓库格式漂移。
+# 本地与 CI 使用同一份配置；版本差异以 CI 镜像为准。
+
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 100
+PointerAlignment: Right
+BreakBeforeBraces: Allman
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+IncludeBlocks: Preserve
+SortIncludes: CaseSensitive

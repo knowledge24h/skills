@@ -1,0 +1,136 @@
+# 与 AGENTS.md 配套的闸门流水线（Linux C）
+#
+# 本地与 CI 走同一份逻辑：scripts/check.sh。不要在 YAML 里重复写命令，
+# 否则必然出现"本地绿、CI 红"的漂移。
+#
+# 注意事项：
+# 1. 本文件属红区（AGENTS.md 6.6 / 7），改动需单独 MR 并由 owner 批准。
+# 2. 保护分支需开启：Pipelines must succeed、至少 1 人 approve、Code Owner Approval。
+#    Code Owner Approval 依赖根目录 CODEOWNERS，接入前先把占位符替换为真实用户或组。
+
+stages:
+  - lint
+  - build
+  - test
+  - gate
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+default:
+  interruptible: true
+  before_script:
+    - chmod +x scripts/check.sh
+  cache:
+    key: "$CI_JOB_NAME"
+    paths:
+      - build/
+      - build-asan/
+
+# ---------------------------------------------------------------
+# 1. 格式与静态分析
+# ---------------------------------------------------------------
+format:
+  stage: lint
+  script:
+    - ./scripts/check.sh format
+
+static:
+  stage: lint
+  script:
+    - ./scripts/check.sh static
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - build/compile_commands.json
+
+# ---------------------------------------------------------------
+# 2. 构建
+# ---------------------------------------------------------------
+build:
+  stage: build
+  script:
+    - ./scripts/check.sh build
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - build/
+
+# ---------------------------------------------------------------
+# 3. 测试与内存检查
+# ---------------------------------------------------------------
+unit-test:
+  stage: test
+  needs: ["build"]
+  script:
+    - ./scripts/check.sh test
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - build/Testing/
+
+# ASan/UBSan 覆盖全量成本较高，先只跑 MR 目标为受保护分支的情况。
+# 红区改动（协议解析、分配器、权限）必须等本任务通过才可合并。
+sanitizer:
+  stage: test
+  script:
+    - ./scripts/check.sh asan
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  artifacts:
+    when: on_failure
+    expire_in: 1 week
+    paths:
+      - build-asan/Testing/
+
+# ---------------------------------------------------------------
+# 4. 规范合规检查
+# ---------------------------------------------------------------
+policy:
+  stage: gate
+  script:
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        base="origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+        changed=$(git diff --name-only "$base...HEAD")
+
+        # Code Owner Approval 依赖真实 owner（AGENTS.md 8.1）
+        if grep -q 'REPLACE_ME_OWNER' CODEOWNERS 2>/dev/null; then
+          echo "提示：CODEOWNERS 仍含占位符 @REPLACE_ME_OWNER，"
+          echo "Code Owner Approval 不会生效（AGENTS.md 8.1）。"
+        fi
+
+        # 流水线自身改动必须走独立 MR（AGENTS.md 6.6）
+        # 任一改动命中流水线路径时，要求所有改动都在这些路径内。
+        if echo "$changed" | grep -qE '^(\.gitlab-ci\.yml|\.gitlab/|scripts/)'; then
+          if echo "$changed" | grep -qvE '^(\.gitlab-ci\.yml|\.gitlab/|scripts/)'; then
+            echo "检测到流水线/脚本改动与业务代码混在同一 MR。"
+            echo "请拆分为独立 MR（AGENTS.md 6.6）。"
+            exit 1
+          fi
+        fi
+
+        # 红区改动必须附 ASan 证据提示（AGENTS.md 第 7 节）
+        if echo "$changed" | grep -qE '^(src/alloc/|src/net/proto/|src/ipc/|src/priv/)'; then
+          echo "本 MR 触及红区路径，必须在描述中附 ./scripts/check.sh asan 输出，"
+          echo "并由 owner 批准（AGENTS.md 第 7 节）。"
+        fi
+
+        # 源码改动应关联变更提案目录（AGENTS.md 5.1）
+        # 这里只提示不阻断：小修小补可能无需提案，由 reviewer 判断。
+        if echo "$changed" | grep -qE '^src/'; then
+          changes=$(echo "$changed" \
+            | grep -E '^docs/changes/' \
+            | grep -vE '^docs/changes/(archive|_template)/' || true)
+          if [ -z "$changes" ]; then
+            echo "提示：本 MR 修改了 src/ 但未关联 docs/changes/ 下的提案目录。"
+            echo "若属于无需提案的小修，请在描述中说明（AGENTS.md 3.1）。"
+          fi
+        fi
+      fi
+      echo "policy 检查通过"
+  allow_failure: false

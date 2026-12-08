@@ -1,0 +1,17 @@
+# 全仓库唯一静态检查配置（AGENTS.md 1.1 / 6.6 / 11.8）
+# 修改本文件需单独 MR 并由 owner 批准。
+# 检查范围保持保守：只启用缺陷、可移植性与性能相关规则，风格交给 clang-format。
+
+Checks: >
+  -*,
+  bugprone-*,
+  cert-*,
+  clang-analyzer-*,
+  performance-*,
+  portability-*,
+  readability-braces-around-statements,
+  readability-redundant-declaration
+
+WarningsAsErrors: '*'
+HeaderFilterRegex: '^(include|src)/'
+FormatStyle: file
